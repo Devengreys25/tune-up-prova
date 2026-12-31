@@ -110,7 +110,8 @@ public sealed partial class Prober
                 continue;
             }
 
-            string[] input = way is null ? ["-stream_loop", "-1", "-i", Film(what)] : [.. way.Open, .. way.Decode, "-stream_loop", "-1", "-i", Film(what == "hdr" ? "4k" : what)];
+            // Where playing it over and over is what fails, the long film takes its place.
+            string[] input = way is not null && what == "1080p" && best.Failed.ContainsKey("loop") ? [.. way.Open, .. way.Decode, "-i", Film("long")] : way is null ? ["-stream_loop", "-1", "-i", Film(what)] : [.. way.Open, .. way.Decode, "-stream_loop", "-1", "-i", Film(what == "hdr" ? "4k" : what)];
             var filter = way is null ? "scale=1920:1080,format=yuv420p" : way.Shrink(what == "hdr" ? tonemap! : "none");
             async Task<bool> Hold(int films)
             {
@@ -228,7 +229,10 @@ public sealed partial class Prober
         if (result.Reads.Contains("h264"))
         {
             Step(way.Method);
-            await Measure(result, "1080p", way, "1080p", way.Shrink(), encoder, cancel).ConfigureAwait(false);
+            if (!await Measure(result, "1080p", way, "1080p", way.Shrink(), encoder, cancel).ConfigureAwait(false))
+            {
+                await FullHdAnotherWay(result, way, encoder, cancel).ConfigureAwait(false);
+            }
         }
 
         if (result.Reads.Contains("hevc10"))
@@ -288,13 +292,37 @@ public sealed partial class Prober
         return look.Ok && light.Count > 0 && light.Average() is > 30 and < 220;
     }
 
-    private async Task Measure(WayResult result, string what, Way way, string film, string filter, string[] encoder, CancellationToken cancel)
+    // The Full HD measure didn't work. Is it the test, which plays a short film over and over, or the chip with a film that keeps its size?
+    private async Task FullHdAnotherWay(WayResult result, Way way, string[] encoder, CancellationToken cancel)
+    {
+        _mayGoOn();
+        await _run.ToTheEnd(["-stream_loop", "60", "-i", Film("1080p"), "-c", "copy", "-y", Film("long")], Making, cancel).ConfigureAwait(false);
+        var straight = await Pace([.. way.Open, .. way.Decode, "-i", Film("long")], [], way.Shrink(), encoder, cancel, true).ConfigureAwait(false);
+        if (straight.Ok)
+        {
+            result.Paces["1080p"] = new Pace(straight.Speed, straight.CpuLoad);
+            result.Failed["loop"] = result.Failed["1080p"];
+            result.Failed.Remove("1080p");
+            return;
+        }
+
+        result.Failed["1080p"] = LastWords(straight.Log);
+        await Measure(result, "720p", way, "1080p", way.Shrink().Replace("w=1920:h=1080", "w=1280:h=720", StringComparison.Ordinal), encoder, cancel).ConfigureAwait(false);
+    }
+
+    private async Task<bool> Measure(WayResult result, string what, Way way, string film, string filter, string[] encoder, CancellationToken cancel)
     {
         var run = await Pace([.. way.Open, .. way.Decode, "-stream_loop", "-1", "-i", Film(film)], [], filter, encoder, cancel, true).ConfigureAwait(false);
         if (run.Ok)
         {
             result.Paces[what] = new Pace(run.Speed, run.CpuLoad);
         }
+        else
+        {
+            result.Failed[what] = LastWords(run.Log);
+        }
+
+        return run.Ok;
     }
 
     private Task<Run> Pace(string[] input, string[] before, string filter, string[] encoder, CancellationToken cancel, bool looped = false)
@@ -313,9 +341,9 @@ public sealed partial class Prober
     private static string LastWords(string log)
     {
         var lines = log.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var line = lines.FirstOrDefault(l => Trouble().IsMatch(l)) ?? lines.LastOrDefault() ?? string.Empty;
-        line = Address().Replace(line, string.Empty);
-        return line.Length > 200 ? line[..200] : line;
+        var trouble = lines.Where(l => Trouble().IsMatch(l)).Select(l => Address().Replace(l, string.Empty)).Distinct().Take(4).ToList();
+        var line = trouble.Count > 0 ? string.Join(" | ", trouble) : lines.LastOrDefault() ?? string.Empty;
+        return line.Length > 500 ? line[..500] : line;
     }
 
     [GeneratedRegex(@"All:([0-9.]+)")]

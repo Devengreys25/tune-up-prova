@@ -38,6 +38,9 @@ public sealed class WayResult
     /// <summary>Gets or sets the speeds: 1080p, 4k, and hdr with the way it was done (hdr-opencl, hdr-vpp, hdr-cuda, hdr-cpu).</summary>
     public Dictionary<string, Pace> Paces { get; set; } = new();
 
+    /// <summary>Gets or sets what ffmpeg said about the measures that didn't work.</summary>
+    public Dictionary<string, string> Failed { get; set; } = new();
+
     /// <summary>Gets or sets how many films it really converted at the same time without falling behind: 1080p, 4k or hdr. Only for the best way.</summary>
     public Dictionary<string, int> Together { get; set; } = new();
 }

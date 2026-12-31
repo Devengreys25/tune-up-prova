@@ -154,13 +154,14 @@ public static class Advisor
     public static WayResult Best(List<WayResult> ways)
     {
         var best = ways[0];
-        foreach (var way in ways.Skip(1).Where(w => w.Works && w.Paces.TryGetValue("1080p", out var p) && p.Speed >= 1))
+        // A measure that is missing isn't a chip that is slow: another one speaks for it.
+        foreach (var way in ways.Skip(1).Where(w => w.Works && Speed(w, "1080p", "720p", "4k") >= 1))
         {
             // A chip leaves the processor free, so it wins unless it can't keep up and the processor can.
             if (best.Method == "none")
             {
-                var cpu = Speed(best, "1080p");
-                if (Speed(way, "1080p") >= Comfortable || Speed(way, "1080p") >= cpu)
+                var what = new[] { "1080p", "720p", "4k" }.First(w => way.Paces.ContainsKey(w));
+                if (Speed(way, what) >= Comfortable || Speed(way, what) >= Speed(best, what == "720p" ? "1080p" : what))
                 {
                     best = way;
                 }
@@ -264,6 +265,11 @@ public static class Advisor
         if (machine.System is not "linux" && best.Method == "none")
         {
             report.Notices.Add(new Notice("notTriedHere", machine.System));
+        }
+
+        if (best.Method != "none" && best.Failed.ContainsKey("1080p"))
+        {
+            report.Notices.Add(new Notice("fullHdUnsure", best.Method));
         }
 
         if (!ownFfmpeg)

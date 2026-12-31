@@ -143,6 +143,13 @@ Expect("very fast: it stops trying at 8", r.Ways.Single(w => w.Method == "nvenc"
 r = await Try(new Pretend { Cpu = 2.3 }, Pc(""));
 Expect("processor: 2 Full HD films, no 4K", r.Ways[0].Together is { } tc && tc["1080p"] == 2 && !tc.ContainsKey("4k"), r);
 
+// The i7-7700 of the first real test: everything works but one measure, and Tune Up said "processor only".
+r = await Try(new Pretend { Reads = ["h264", "hevc", "hevc10", "mpeg2video", "vp8", "vp9", "vp910"], Writes = ["h264_qsv", "hevc_qsv", "h264_vaapi", "hevc_vaapi"], Tonemaps = ["opencl"], Chip = 5.4, Cpu = 4.4, NoFullHd = true }, Pc("intel"), ("HardwareAccelerationType", "qsv"));
+Expect("a working chip isn't dropped for one missing measure", r.Best == "qsv" && To(r, "HardwareAccelerationType") is null, r);
+Expect("... and what ffmpeg said is kept and shown", r.Ways.Single(w => w.Method == "qsv").Failed["1080p"].Contains("Cannot allocate") && Says(r, "fullHdUnsure"), r);
+r = await Try(new Pretend { Reads = modern, Writes = ["h264_qsv"], Tonemaps = ["opencl"], Chip = 5.4, Cpu = 4.4, NoLoop = true }, Pc("intel"));
+Expect("only the test's loop fails: measured with a long film, no alarm", r.Ways.Single(w => w.Method == "qsv").Paces["1080p"].Speed > 5 && r.Ways.Single(w => w.Method == "qsv").Together["1080p"] == 5 && !Says(r, "fullHdUnsure"), r);
+
 // The folder of the films being converted.
 Report On(Disk d) => Advisor.Decide(Pc(""), [new WayResult { Works = true }], "auto", today, true, d);
 r = On(new Disk("/c", 900, 400, false, true));
@@ -194,6 +201,8 @@ sealed class Pretend : IRunner
     public double Chip { get; init; }
     public double Cpu { get; init; }
     public string Faster { get; init; } = "";
+    public bool NoFullHd { get; init; }
+    public bool NoLoop { get; init; }
     public int AtOnce { get; init; } = 99;
     private int _now;
 
@@ -216,6 +225,12 @@ sealed class Pretend : IRunner
         var line = string.Join(' ', args);
         if (line.Contains("-init_hw_device"))
         {
+            var same = !line.Contains("4k.mkv") && line.Contains("w=1920");
+            if (same && (NoFullHd || (NoLoop && line.Contains("-stream_loop"))))
+            {
+                return Task.FromResult(new Run(false, "[h264_x @ 0x55] Cannot allocate memory"));
+            }
+
             var chip = Answer(args);
             return Task.FromResult(chip with { Speed = Chip * (Faster != "" && line.Contains(Faster) ? 3 : 1), CpuLoad = 0.1 });
         }

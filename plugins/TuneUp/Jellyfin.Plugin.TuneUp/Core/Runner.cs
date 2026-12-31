@@ -149,7 +149,7 @@ public sealed class FfmpegRunner : IRunner
 
         var took = lastClock - firstClock;
         var speed = took > 0.5 ? (lastFilm - firstFilm) / took : 0;
-        return new Run(stopped && speed > 0, said, speed, took > 0.5 ? Math.Min(1, (lastCpu - firstCpu).TotalSeconds / took / Environment.ProcessorCount) : 0);
+        return new Run((stopped || process.ExitCode == 0) && speed > 0, said, speed, took > 0.5 ? Math.Min(1, (lastCpu - firstCpu).TotalSeconds / took / Environment.ProcessorCount) : 0);
     }
 
     private static TimeSpan Cpu(Process process)

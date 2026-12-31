@@ -14,4 +14,4 @@ https://raw.githubusercontent.com/Devengreys25/tune-up-prova/main/manifest.json
 
 Poi installa **Tune Up** dal catalogo e riavvia Jellyfin. L'indirizzo funziona solo se questo repository è pubblico: Jellyfin lo legge senza accesso a GitHub.
 
-Una versione nuova si pubblica cambiando `VERSION`: se le prove passano, zip e catalogo si aggiornano da soli.
+Una versione nuova si prova cambiando `VERSION`, e si pubblica scrivendo lo stesso numero in `PUBLISHED` dopo il sì del proprietario: se le prove passano, zip e catalogo si aggiornano da soli.

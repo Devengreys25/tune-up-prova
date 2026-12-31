@@ -33,6 +33,8 @@ jobs:
       - name: Put the new version in the catalog
         if: github.ref == 'refs/heads/main'
         run: |
+          # Only a version the owner said yes to: PUBLISHED names it. The others are built and tested, and stay here.
+          [ "$(cat PUBLISHED)" = "$(cat VERSION)" ] || { echo "not published: $(cat VERSION)"; exit 0; }
           git add manifest.json dist
           # Every file the catalog names must be in the repository, and be the same one.
           python3 -c "import json,hashlib,subprocess as s; [(lambda f: (_ for _ in ()).throw(SystemExit('wrong or missing: '+f)) if hashlib.md5(s.run(['git','show',':'+f],capture_output=True).stdout).hexdigest()!=v['checksum'] else print('ok',f))(v['sourceUrl'].split('/main/')[1]) for v in json.load(open('manifest.json'))[0]['versions']]"
