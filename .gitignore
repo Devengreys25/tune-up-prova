@@ -6,3 +6,4 @@ pkg/
 .vs/
 .idea/
 *.user
+/e2e/
