@@ -17,8 +17,8 @@ before = encoding()
 before["HardwareAccelerationType"] = "qsv"  # a choice that can't work here
 s.call("POST", "/System/Configuration/encoding", before)
 before = encoding()
-expect("starts", s.call("POST", "/TuneUp/Start")["No"] is None)
-expect("one at a time", s.call("POST", "/TuneUp/Start")["No"] == "running")
+expect("starts", s.call("POST", "/TuneUp/Start").get("No") is None)
+expect("one at a time", s.call("POST", "/TuneUp/Start").get("No") == "running")
 state = wait("the check", lambda: (lambda x: x if not x["Running"] else None)(s.call("GET", "/TuneUp/Status")), 600)
 r = state["Report"]
 print(json.dumps(r, indent=1))
