@@ -236,10 +236,11 @@ public sealed class TuneService : IDisposable
                 });
             var (ways, preset) = await prober.Go(machine, cancel).ConfigureAwait(false);
             var version = await new FfmpegRunner(_encoder.EncoderPath).ToTheEnd(["-f", "lavfi", "-i", "nullsrc=d=0.1", "-vf", "tonemapx", "-f", "null", "-"], TimeSpan.FromSeconds(20), cancel).ConfigureAwait(false);
+            var disk = Disk.Try(Options().TranscodingTempPath is { Length: > 0 } chosen ? chosen : Path.Combine(_config.ApplicationPaths.CachePath, "transcodes"));
             var own = !version.Log.Contains("No such filter", StringComparison.OrdinalIgnoreCase);
             lock (_lock)
             {
-                Save(ReportFile, Advisor.Decide(machine, ways, preset, EncodingSettings.Read(Options()), own));
+                Save(ReportFile, Advisor.Decide(machine, ways, preset, EncodingSettings.Read(Options()), own, disk));
             }
         }
         catch (WatchingException)

@@ -10,7 +10,8 @@ public static class EncodingSettings
     private static readonly string[] Names =
     [
         "HardwareAccelerationType", "VaapiDevice", "QsvDevice", "PreferSystemNativeHwDecoder", "HardwareDecodingCodecs", "EnableDecodingColorDepth10Hevc", "EnableDecodingColorDepth10Vp9",
-        "EnableHardwareEncoding", "EnableIntelLowPowerH264HwEncoder", "EnableIntelLowPowerHevcHwEncoder", "EnableTonemapping", "EnableVppTonemapping", "AllowHevcEncoding", "AllowAv1Encoding", "EncoderPreset"
+        "EnableHardwareEncoding", "EnableIntelLowPowerH264HwEncoder", "EnableIntelLowPowerHevcHwEncoder", "EnableTonemapping", "EnableVppTonemapping", "AllowHevcEncoding", "AllowAv1Encoding", "EncoderPreset",
+        "EnableThrottling", "EnableSegmentDeletion"
     ];
 
     /// <summary>Reads them.</summary>

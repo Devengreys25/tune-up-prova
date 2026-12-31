@@ -15,6 +15,9 @@ namespace Jellyfin.Plugin.TuneUp.Core;
 /// </summary>
 public sealed partial class Prober
 {
+    /// <summary>More films than this at once aren't tried: a home doesn't watch more.</summary>
+    public const int Many = 8;
+
     private static readonly TimeSpan Short = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Making = TimeSpan.FromMinutes(4);
 
@@ -61,7 +64,7 @@ public sealed partial class Prober
     public async Task<(List<WayResult> Ways, string Preset)> Go(Machine machine, CancellationToken cancel)
     {
         var ways = Way.For(machine);
-        _steps = Small.Length + 2 + 4 + (ways.Count * (Small.Length + 10));
+        _steps = Small.Length + 2 + 4 + 5 + (ways.Count * (Small.Length + 10));
         var ready = new List<string>();
         foreach (var (name, encoder) in Small)
         {
@@ -89,7 +92,55 @@ public sealed partial class Prober
             all.Add(await Chip(way, ready, cancel).ConfigureAwait(false));
         }
 
+        await Together(ways, Advisor.Best(all), preset, cancel).ConfigureAwait(false);
         return (all, preset);
+    }
+
+    // One film at a time says little about four: the memory, the decoder or the driver may give up before the speed does.
+    private async Task Together(IReadOnlyList<Way> ways, WayResult best, string preset, CancellationToken cancel)
+    {
+        var way = ways.FirstOrDefault(w => w.Method == best.Method && w.Node == best.Node);
+        var tonemap = best.Paces.Where(p => p.Key.StartsWith("hdr-", StringComparison.Ordinal) && p.Value.Speed >= 1).Select(p => p.Key[4..]).FirstOrDefault();
+        var encoder = way is null ? ["-c:v", "libx264", "-preset", preset == "auto" ? "veryfast" : preset, "-crf", "23"] : Encoder(way, "h264", !best.Writes.Contains("h264"));
+        foreach (var what in new[] { "1080p", way is not null && tonemap is not null ? "hdr" : "4k" })
+        {
+            var alone = best.Paces.GetValueOrDefault(what == "hdr" ? "hdr-" + tonemap : what)?.Speed ?? 0;
+            if (alone < 1)
+            {
+                continue;
+            }
+
+            string[] input = way is null ? ["-stream_loop", "-1", "-i", Film(what)] : [.. way.Open, .. way.Decode, "-stream_loop", "-1", "-i", Film(what == "hdr" ? "4k" : what)];
+            var filter = way is null ? "scale=1920:1080,format=yuv420p" : way.Shrink(what == "hdr" ? tonemap! : "none");
+            async Task<bool> Hold(int films)
+            {
+                Step("together");
+                var runs = await Task.WhenAll(Enumerable.Range(0, films).Select(_ => Pace(input, [], filter, encoder, cancel, true))).ConfigureAwait(false);
+                return runs.All(r => r.Ok && r.Speed >= 1);
+            }
+
+            // From the guess, up while it holds or down until it does.
+            var n = Math.Clamp((int)alone, 1, Many);
+            var held = n == 1 ? 1 : 0;
+            if (n == 1 || await Hold(n).ConfigureAwait(false))
+            {
+                held = n;
+                while (held < Many && await Hold(held + 1).ConfigureAwait(false))
+                {
+                    held++;
+                }
+            }
+            else
+            {
+                while (--n > 1 && !await Hold(n).ConfigureAwait(false))
+                {
+                }
+
+                held = Math.Max(1, n);
+            }
+
+            best.Together[what] = held;
+        }
     }
 
     private async Task<(WayResult Result, string Preset)> Processor(CancellationToken cancel)

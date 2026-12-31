@@ -37,6 +37,9 @@ public sealed class WayResult
 
     /// <summary>Gets or sets the speeds: 1080p, 4k, and hdr with the way it was done (hdr-opencl, hdr-vpp, hdr-cuda, hdr-cpu).</summary>
     public Dictionary<string, Pace> Paces { get; set; } = new();
+
+    /// <summary>Gets or sets how many films it really converted at the same time without falling behind: 1080p, 4k or hdr. Only for the best way.</summary>
+    public Dictionary<string, int> Together { get; set; } = new();
 }
 
 /// <summary>A setting to change.</summary>
@@ -72,6 +75,9 @@ public sealed class Report
 
     /// <summary>Gets or sets the preset for the processor, when it has to do the work: slower ones look better.</summary>
     public string Preset { get; set; } = "auto";
+
+    /// <summary>Gets or sets the folder of the films being converted.</summary>
+    public Disk? Disk { get; set; }
 
     /// <summary>Gets or sets what to change.</summary>
     public List<Change> Changes { get; set; } = new();

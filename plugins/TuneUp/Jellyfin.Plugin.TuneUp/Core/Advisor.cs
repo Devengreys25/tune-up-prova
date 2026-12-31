@@ -21,12 +21,13 @@ public static class Advisor
     /// <param name="preset">The preset the processor holds.</param>
     /// <param name="now">Jellyfin's settings today, by name.</param>
     /// <param name="ownFfmpeg">Whether ffmpeg is the one made by Jellyfin.</param>
+    /// <param name="disk">The folder of the films being converted.</param>
     /// <returns>The report.</returns>
-    public static Report Decide(Machine machine, List<WayResult> ways, string preset, IReadOnlyDictionary<string, string> now, bool ownFfmpeg)
+    public static Report Decide(Machine machine, List<WayResult> ways, string preset, IReadOnlyDictionary<string, string> now, bool ownFfmpeg, Disk? disk = null)
     {
         var cpu = ways[0];
         var best = Best(ways);
-        var report = new Report { When = DateTime.UtcNow, Machine = machine, Ways = ways, Best = best.Method, BestNode = best.Node, Preset = preset };
+        var report = new Report { When = DateTime.UtcNow, Machine = machine, Ways = ways, Best = best.Method, BestNode = best.Node, Preset = preset, Disk = disk };
 
         void Set(string key, string to, string reason, bool optional = false)
         {
@@ -35,6 +36,8 @@ public static class Advisor
                 report.Changes.Add(new Change(key, from, to, reason, optional));
             }
         }
+
+        Space(report, disk, Set);
 
         // What couldn't be tried isn't judged: a setting that may well be working must not be turned off.
         var today = now.TryGetValue("HardwareAccelerationType", out var m) ? m : "none";
@@ -104,12 +107,51 @@ public static class Advisor
         return report;
     }
 
+    // A long film at good quality takes up to 20 GB once converted; a few people watching, a few times that.
+    private static void Space(Report report, Disk? disk, Action<string, string, string, bool> set)
+    {
+        if (disk is null)
+        {
+            return;
+        }
+
+        if (!disk.CanWrite)
+        {
+            report.Notices.Add(new Notice("diskNoWrite", disk.Path));
+            return;
+        }
+
+        if (disk.FreeGb is > 0 and < 5)
+        {
+            report.Notices.Add(new Notice("diskFull", disk.Path));
+        }
+
+        if (!disk.Memory && disk.WriteMb is > 0 and < 30)
+        {
+            report.Notices.Add(new Notice("diskSlow", disk.Path));
+        }
+
+        // Without the pause the film gets far ahead of who is watching, and the cleaning can't help much.
+        if (disk.Memory || disk.FreeGb is > 0 and < 60)
+        {
+            set("EnableThrottling", "true", disk.Memory ? "pauseMemory" : "pauseSpace", false);
+            set("EnableSegmentDeletion", "true", disk.Memory ? "cleanMemory" : "cleanSpace", false);
+        }
+        else
+        {
+            set("EnableThrottling", "true", "pauseLight", true);
+        }
+    }
+
     private static bool NotTried(Machine machine, string method)
         => method is not ("none" or "qsv" or "vaapi" or "nvenc") || (machine.System != "linux" && (method is "qsv" or "vaapi"));
 
     private static string Yes(bool value) => value ? "true" : "false";
 
-    private static WayResult Best(List<WayResult> ways)
+    /// <summary>The best way.</summary>
+    /// <param name="ways">What the tests found, the processor first.</param>
+    /// <returns>Which.</returns>
+    public static WayResult Best(List<WayResult> ways)
     {
         var best = ways[0];
         foreach (var way in ways.Skip(1).Where(w => w.Works && w.Paces.TryGetValue("1080p", out var p) && p.Speed >= 1))

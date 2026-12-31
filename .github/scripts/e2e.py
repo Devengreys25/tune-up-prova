@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Tune Up on a real Jellyfin 12, with Jellyfin's own ffmpeg and no video chip, installed from the catalog as a user would. Usage: e2e.py <base url>"""
-import functools, http.server, json, os, subprocess, sys, tempfile, threading
+"""Tune Up on a real Jellyfin 12, with Jellyfin's own ffmpeg and no video chip, installed from the catalog as a user would, then with a film. Usage: e2e.py <base url>"""
+import functools, http.server, json, os, subprocess, sys, tempfile, threading, time
 from reef_test import Server
 
 s = Server(sys.argv[1])
@@ -48,4 +48,34 @@ after = encoding()
 expect("changed that setting and no other", after == {**before, "HardwareAccelerationType": "none"}, str({k: v for k, v in after.items() if before[k] != v}))
 s.call("POST", "/TuneUp/Undo")
 expect("put back exactly as it was", encoding() == before)
+expect("the folder of converted films is measured", r["Disk"]["CanWrite"] and r["Disk"]["WriteMb"] > 0 and r["Disk"]["FreeGb"] > 0, str(r["Disk"]))
+expect("several films at once were tried", r["Ways"][0]["Together"].get("1080p", 0) >= 1 or r["Ways"][0]["Paces"]["1080p"]["Speed"] < 1, str(r["Ways"][0]["Together"]))
+
+# A film, really converted, and one played as it is: the reasons are counted.
+s.call("POST", "/Library/VirtualFolders?name=Films&collectionType=movies&refreshLibrary=true", {"LibraryOptions": {"PathInfos": [{"Path": "/media"}]}})
+film = wait("the film", lambda: s.items("Movie"))[0]["Id"]
+def play(name, method, seconds=26):
+    about = {"ItemId": film, "MediaSourceId": film, "PlaySessionId": name, "PlayMethod": method, "CanSeek": True, "PositionTicks": 0}
+    s.call("POST", "/Sessions/Playing", about)
+    if method == "Transcode":
+        q = f"DeviceId={s.device}&MediaSourceId={film}&PlaySessionId={name}&VideoCodec=h264&AudioCodec=aac&VideoBitrate=2000000&MaxWidth=640&SegmentContainer=ts&TranscodeReasons=SubtitleCodecNotSupported&api_key={s.token}"
+        s.raw("GET", f"/Videos/{film}/main.m3u8?{q}")
+        code, _ = s.raw("GET", f"/Videos/{film}/hls1/main/0.ts?{q}&runtimeTicks=0&actualSegmentLengthTicks=60000000")
+        expect("the film is being converted", code == 200, str(code))
+    for i in range(0, seconds, 5):
+        s.call("POST", "/Sessions/Playing/Progress", {**about, "PositionTicks": i * 10_000_000})
+        time.sleep(5)
+    s.call("POST", "/Sessions/Playing/Progress", {**about, "PositionTicks": seconds * 10_000_000})
+    if method == "Transcode":
+        expect("no check while someone watches", s.call("POST", "/TuneUp/Start").get("No") == "watching")
+    s.call("POST", "/Sessions/Playing/Stopped", {**about, "PositionTicks": seconds * 10_000_000})
+play("one", "Transcode")
+play("two", "DirectPlay")
+plays = s.call("GET", "/TuneUp/Plays")
+print(json.dumps(plays))
+expect("counted: two watched, one converted for the subtitles", len(plays) == 1 and plays[0]["Watched"] == 2 and plays[0]["Picture"] == 1 and plays[0]["Why"] == {"subtitles": 1})
+kept = open("e2e/config/data/tuneup/plays.json").read()
+expect("nothing kept about the film, the person or the device", not any(x in kept for x in ("Prova", film, "reef-e2e", '"ci"', s.user)), kept)
+s.call("POST", "/TuneUp/Forget")
+expect("starts again from nothing", s.call("GET", "/TuneUp/Plays") == [] and not os.path.exists("e2e/config/data/tuneup/plays.json"))
 Server.finish()

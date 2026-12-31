@@ -12,10 +12,26 @@ namespace Jellyfin.Plugin.TuneUp.Api;
 public class TuneUpController : ControllerBase
 {
     private readonly TuneService _tune;
+    private readonly PlayWatcher _plays;
 
     /// <summary>Initializes a new instance of the <see cref="TuneUpController"/> class.</summary>
     /// <param name="tune">Does the work.</param>
-    public TuneUpController(TuneService tune) => _tune = tune;
+    /// <param name="plays">Counts why films are converted.</param>
+    public TuneUpController(TuneService tune, PlayWatcher plays) => (_tune, _plays) = (tune, plays);
+
+    /// <summary>Why films were converted, for each app.</summary>
+    /// <returns>The counts.</returns>
+    [HttpGet("Plays")]
+    public ActionResult<object> Plays() => Ok(_plays.Apps());
+
+    /// <summary>Starts counting again from nothing.</summary>
+    /// <returns>Nothing.</returns>
+    [HttpPost("Forget")]
+    public ActionResult Forget()
+    {
+        _plays.Forget();
+        return NoContent();
+    }
 
     /// <summary>How the check is going, and the last one.</summary>
     /// <returns>The state.</returns>

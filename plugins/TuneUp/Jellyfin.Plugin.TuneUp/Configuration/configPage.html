@@ -27,6 +27,8 @@
         #TuneUpPage th { font-weight: 500; opacity: .7; }
         #TuneUpPage td { font-variant-numeric: tabular-nums; }
         #TuneUpPage tr.best td:first-child { font-weight: 700; }
+        #TuneUpPage .tu-app { padding: 12px 2px; border-bottom: 1px solid rgba(255,255,255,.1); }
+        #TuneUpPage .tu-app p { margin: 5px 0 0; font-size: 14.5px; line-height: 1.5; }
         #TuneUpPage form { margin-top: 38px; }
     </style>
     <div data-role="content">
@@ -40,6 +42,7 @@
             </div>
             <div id="tuRun" style="display:none"><div class="tu-line"><i id="tuFill"></i></div><div class="tu-small" id="tuDoing"></div></div>
             <div id="tuResult"></div>
+            <div id="tuPlays"></div>
             <form id="TuneUpForm">
                 <div class="selectContainer">
                     <label class="selectLabel" for="tuLang" data-tu="language"></label>
@@ -48,6 +51,10 @@
                         <option value="it">Italiano</option>
                         <option value="en">English</option>
                     </select>
+                </div>
+                <div class="checkboxContainer">
+                    <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="tuCount"><span data-tu="count"></span></label>
+                    <div class="fieldDescription" data-tu="countHelp"></div>
                 </div>
                 <button is="emby-button" type="submit" class="raised button-submit"><span data-tu="save"></span></button>
             </form>
@@ -87,7 +94,22 @@
                     n_noPermissionContainer: 'Jellyfin runs in a container and isn\'t allowed to use the video chip ({0}). Add the host\'s "render" group number to the container (group_add) and check again. To find the number, on the host:', n_noPermissionContainer_code: 'getent group render | cut -d: -f3',
                     n_noChip: 'No video chip can be seen. If this computer has one, its driver may be missing, or it may be turned off in the BIOS.', n_noChipContainer: 'Jellyfin runs in a container and no video chip can be seen from inside. If the computer has one, pass it to the container, then check again:', n_noChipContainer_code: 'devices: ["/dev/dri:/dev/dri"]',
                     n_chipFails: '{0} was tried and doesn\'t work here. The table below says what ffmpeg answered: often a driver is missing.', n_notTriedHere: '{0}: Tune Up can\'t try this yet, so it hasn\'t judged it.', n_otherFfmpeg: 'Jellyfin is using an ffmpeg that isn\'t its own: some steps can\'t use the video chip. Jellyfin\'s own is called jellyfin-ffmpeg.',
-                    n_no4k: 'This processor can\'t convert 4K films in time. Keep a Full HD copy, or watch them on a device that plays them as they are.', n_tooSlow: 'This processor can\'t convert films in time, not even Full HD. Best to watch them on devices that play them as they are.'
+                    n_no4k: 'This processor can\'t convert 4K films in time. Keep a Full HD copy, or watch them on a device that plays them as they are.', n_tooSlow: 'This processor can\'t convert films in time, not even Full HD. Best to watch them on devices that play them as they are.',
+                    doing_together: 'Trying several films at once', at4k: 'Tried: {0} 4K films at once.', at4k1: 'Tried: one 4K film at a time.', athdr: 'Tried: {0} 4K HDR films at once.', athdr1: 'Tried: one 4K HDR film at a time.', at1080p: 'In Full HD, {0} at once.', at1080p1: 'In Full HD, one at a time.', orMore: '{0} or more',
+                    EnableThrottling: 'Pause the conversion when it is far ahead', EnableSegmentDeletion: 'Delete the parts already watched',
+                    r_pauseSpace: 'There isn\'t much room where converted films are kept: this way a film doesn\'t fill it all at once.', r_pauseMemory: 'Converted films are kept in memory: this way a film doesn\'t fill it.', r_pauseLight: 'The computer rests when the film is far enough ahead. If a film stalls when you skip forward, turn it off.',
+                    r_cleanSpace: 'It frees the room while you watch. Going far back, the film is converted again from there.', r_cleanMemory: 'It frees the memory while you watch. Going far back, the film is converted again from there.',
+                    n_diskFull: 'There is almost no room left where converted films are kept ({0}): films to convert may stop. Free some space, or choose another folder in Playback, Transcoding.', n_diskSlow: 'The disk where converted films are kept is slow ({0}): films to convert may stall. A folder on an SSD is better: you choose it in Playback, Transcoding.', n_diskNoWrite: 'Jellyfin isn\'t allowed to write where converted films are kept ({0}): films to convert don\'t start.',
+                    disk: 'Folder of converted films: {0}. Free: {1} GB. It writes {2} MB a second.', diskMem: 'Folder of converted films: {0}, in memory. Free: {1} GB.',
+                    why: 'Why films are converted', whyNone: 'Nothing counted yet. Watch something and come back: a film counts after twenty seconds.', whyOff: 'Counting is off.', whyPrivate: 'Only the app and the reason are kept, on this server: no titles, and not who was watching.',
+                    watched: 'Watched: {0}. Picture converted: {1}. Only sound or container changed: {2}.', allDirect: 'No conversion: it plays everything as it is.', forget: 'Start counting again', times1: 'once', timesN: '{0} times', forPicture: 'Picture converted', forLight: 'Light work',
+                    g_subtitles: 'subtitles ({0}). The app can\'t show that kind, so Jellyfin draws them on the picture. With text subtitles (.srt) it isn\'t needed; subtitles made of images (PGS, VOBSUB) nearly always cause it.',
+                    g_limit: 'speed limit ({0}). The film weighs more than the quality chosen in the app, or than the limit in Jellyfin. At home, choose the highest quality in the app.',
+                    g_video: 'video format ({0}). This device can\'t read it. Another device, or a copy in H.264, would play it as it is.',
+                    g_hdr: 'HDR ({0}). This device or its screen can\'t show it, so the colours are converted.',
+                    g_audio: 'sound ({0}). This device can\'t read that track: another track of the film, or the sound settings of the app, may avoid it.',
+                    g_container: 'container ({0}). The film is only repackaged: it costs almost nothing.', g_error: 'playback error ({0}). The app tried the film as it is and failed.', g_other: 'other or unknown ({0}).',
+                    count: 'Count why films are converted', countHelp: 'Only the app and the reason, on this server. It takes effect from the next film.'
                 },
                 it: {
                     intro: 'Tune Up prova cosa sa fare davvero questo computer quando Jellyfin deve convertire un film, e trova le impostazioni di riproduzione migliori. Usa brevi filmati di prova creati da lui: non legge la tua libreria. Non cambia niente finché non lo dici tu.',
@@ -119,7 +141,22 @@
                     n_noPermissionContainer: 'Jellyfin gira in un contenitore e non ha il permesso di usare la scheda video ({0}). Aggiungi al contenitore il numero del gruppo «render» del computer (group_add), poi controlla di nuovo. Per trovare il numero, sul computer:', n_noPermissionContainer_code: 'getent group render | cut -d: -f3',
                     n_noChip: 'Non si vede nessuna scheda video. Se questo computer ne ha una, può mancare il driver o può essere spenta nel BIOS.', n_noChipContainer: 'Jellyfin gira in un contenitore e da dentro non si vede nessuna scheda video. Se il computer ne ha una, passala al contenitore, poi controlla di nuovo:', n_noChipContainer_code: 'devices: ["/dev/dri:/dev/dri"]',
                     n_chipFails: '{0} è stato provato e qui non funziona. La tabella sotto dice cosa ha risposto ffmpeg: spesso manca un driver.', n_notTriedHere: '{0}: Tune Up non sa ancora provarlo, quindi non lo giudica.', n_otherFfmpeg: 'Jellyfin sta usando un ffmpeg che non è il suo: alcuni passaggi non possono usare la scheda video. Il suo si chiama jellyfin-ffmpeg.',
-                    n_no4k: 'Questo processore non riesce a convertire in tempo i film in 4K. Tieni anche una copia in Full HD, o guardali su un dispositivo che li legge così come sono.', n_tooSlow: 'Questo processore non riesce a convertire i film in tempo, nemmeno in Full HD. Meglio guardarli su dispositivi che li leggono così come sono.'
+                    n_no4k: 'Questo processore non riesce a convertire in tempo i film in 4K. Tieni anche una copia in Full HD, o guardali su un dispositivo che li legge così come sono.', n_tooSlow: 'Questo processore non riesce a convertire i film in tempo, nemmeno in Full HD. Meglio guardarli su dispositivi che li leggono così come sono.',
+                    doing_together: 'Provo più film insieme', at4k: 'Provato: {0} film in 4K insieme.', at4k1: 'Provato: un film in 4K alla volta.', athdr: 'Provato: {0} film in 4K HDR insieme.', athdr1: 'Provato: un film in 4K HDR alla volta.', at1080p: 'In Full HD, {0} insieme.', at1080p1: 'In Full HD, uno alla volta.', orMore: '{0} o più',
+                    EnableThrottling: 'Metti in pausa la conversione quando è molto avanti', EnableSegmentDeletion: 'Cancella le parti già viste',
+                    r_pauseSpace: 'Dove finiscono i film convertiti c\'è poco spazio: così un film non lo riempie tutto insieme.', r_pauseMemory: 'I film convertiti finiscono in memoria: così un film non la riempie.', r_pauseLight: 'Il computer si riposa quando il film è abbastanza avanti. Se un film si blocca quando salti in avanti, spegnila.',
+                    r_cleanSpace: 'Libera lo spazio mentre guardi. Se torni molto indietro, il film viene riconvertito da lì.', r_cleanMemory: 'Libera la memoria mentre guardi. Se torni molto indietro, il film viene riconvertito da lì.',
+                    n_diskFull: 'Dove finiscono i film convertiti non c\'è quasi più spazio ({0}): i film da convertire possono fermarsi. Libera spazio, o scegli un\'altra cartella in Riproduzione, Transcodifica.', n_diskSlow: 'Il disco dove finiscono i film convertiti è lento ({0}): i film da convertire possono bloccarsi. Meglio una cartella su un SSD: si sceglie in Riproduzione, Transcodifica.', n_diskNoWrite: 'Jellyfin non ha il permesso di scrivere dove finiscono i film convertiti ({0}): i film da convertire non partono.',
+                    disk: 'Cartella dei film convertiti: {0}. Liberi: {1} GB. Scrive {2} MB al secondo.', diskMem: 'Cartella dei film convertiti: {0}, in memoria. Liberi: {1} GB.',
+                    why: 'Perché i film vengono convertiti', whyNone: 'Ancora niente da contare. Guarda qualcosa e torna qui: un film conta dopo venti secondi.', whyOff: 'Il conteggio è spento.', whyPrivate: 'Restano solo l\'app e il motivo, su questo server: niente titoli, e nemmeno chi guardava.',
+                    watched: 'Visti: {0}. Immagine convertita: {1}. Cambiati solo audio o contenitore: {2}.', allDirect: 'Nessuna conversione: legge tutto così com\'è.', forget: 'Ricomincia a contare', times1: 'una volta', timesN: '{0} volte', forPicture: 'Immagine convertita', forLight: 'Lavoro leggero',
+                    g_subtitles: 'sottotitoli ({0}). L\'app non sa mostrare quel tipo, quindi Jellyfin li disegna sull\'immagine. Con i sottotitoli di testo (.srt) non serve; quelli fatti di immagini (PGS, VOBSUB) lo causano quasi sempre.',
+                    g_limit: 'limite di velocità ({0}). Il film pesa più della qualità scelta nell\'app, o del limite in Jellyfin. In casa, scegli nell\'app la qualità più alta.',
+                    g_video: 'formato video ({0}). Questo dispositivo non lo legge. Un altro dispositivo, o una copia in H.264, lo mostrerebbe così com\'è.',
+                    g_hdr: 'HDR ({0}). Questo dispositivo o il suo schermo non lo mostra, quindi i colori vengono convertiti.',
+                    g_audio: 'audio ({0}). Questo dispositivo non legge quella traccia: un\'altra traccia del film, o le impostazioni audio dell\'app, possono evitarlo.',
+                    g_container: 'contenitore ({0}). Il film viene solo reimpacchettato: non costa quasi niente.', g_error: 'errore di riproduzione ({0}). L\'app ha provato il film così com\'è e non ci è riuscita.', g_other: 'altro o sconosciuto ({0}).',
+                    count: 'Conta perché i film vengono convertiti', countHelp: 'Solo l\'app e il motivo, su questo server. Vale dal prossimo film.'
                 }
             };
             var CODEC = { h264: 'H.264', hevc: 'HEVC', hevc10: 'HEVC 10 bit', mpeg2video: 'MPEG-2', vp8: 'VP8', vp9: 'VP9', vp910: 'VP9 10 bit', av1: 'AV1', vc1: 'VC-1' };
@@ -139,7 +176,7 @@
             function translate() { [].forEach.call(page.querySelectorAll('[data-tu]'), function (e) { e.textContent = t(e.getAttribute('data-tu')); }); }
             function api(path, type, data) {
                 var q = { type: type || 'GET', url: ApiClient.getUrl('TuneUp/' + path) };
-                if (path !== 'Stop') q.dataType = 'json';
+                if (path !== 'Stop' && path !== 'Forget') q.dataType = 'json';
                 if (data) { q.data = JSON.stringify(data); q.contentType = 'application/json'; }
                 return ApiClient.ajax(q);
             }
@@ -156,6 +193,12 @@
             function pace(w, k) { return w && w.Paces && w.Paces[k]; }
             function hdr(w) { return pace(w, 'hdr-opencl') || pace(w, 'hdr-cuda') || pace(w, 'hdr-vpp') || pace(w, 'hdr-cpu'); }
             function speed(p) { return p ? p.Speed.toLocaleString(lang() === 'it' ? 'it-IT' : 'en-GB', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + t('times') : t('notMade'); }
+            function together(w) {
+                var n = (w && w.Together) || {}, big = n.hdr ? 'hdr' : '4k';
+                function say(k) { return n[k] === 1 ? t('at' + k + '1') : t('at' + k, n[k] >= 8 ? t('orMore', n[k]) : n[k]); }
+                if (!n['1080p'] && !n[big]) return many(pace(w, '4k'), '4k') + ' ' + many(pace(w, '1080p'), '1080');
+                return (n[big] ? say(big) : t('no4k')) + ' ' + (n['1080p'] ? say('1080p') : t('no1080'));
+            }
             function many(p, base) { var n = p ? Math.floor(p.Speed + 0.05) : 0; return n < 1 ? t(base === '4k' ? 'no4k' : 'no1080') : n === 1 ? t('can' + base + '1') : t('can' + base, n); }
 
             function render() {
@@ -172,7 +215,7 @@
                 var best = r.Ways.filter(function (w) { return w.Method === r.Best && w.Node === r.BestNode; })[0];
                 var blocked = r.Best === 'none' && r.Machine.Gpus.some(function (g) { return !g.CanOpen; });
                 var h = '<div class="tu-head">' + esc(blocked ? t('headPermission') : r.Best === 'none' ? t('headCpu') : t('headChip', t('m_' + r.Best))) + '</div>';
-                h += '<p>' + esc(many(pace(best, '4k'), '4k') + ' ' + many(pace(best, '1080p'), '1080')) + '</p><p class="tu-small">' + esc(t('onlyConvert')) + '</p>';
+                h += '<p>' + esc(together(best)) + '</p><p class="tu-small">' + esc(t('onlyConvert')) + '</p>';
                 if (r.Notices.length) {
                     h += '<h3>' + esc(t('toKnow')) + '</h3>' + r.Notices.map(function (n) {
                         var d = T.en['m_' + n.Detail] ? t('m_' + n.Detail) : n.Detail, code = T.en['n_' + n.Kind + '_code'];
@@ -195,8 +238,28 @@
                     return '<tr' + (w === best ? ' class="best"' : '') + '>' + name + '<td>' + esc(speed(pace(w, '1080p'))) + '</td><td>' + esc(speed(pace(w, '4k'))) + '</td><td>' + esc(speed(hdr(w))) + '</td><td>' + (heavy ? Math.round(heavy.CpuLoad * 100) + '%' : '') +
                         '</td><td>' + (w.Method === 'none' ? '' : esc(w.Reads.map(function (c) { return CODEC[c] || c; }).join(', '))) + '</td></tr>';
                 }).join('') + '</table></div><p class="tu-small">' + esc(t('speedHelp', r.Machine.Cpu, new Date(r.When).toLocaleString(lang() === 'it' ? 'it-IT' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }))) + '</p>';
+                if (r.Disk && r.Disk.CanWrite) h += '<p class="tu-small">' + esc(t(r.Disk.Memory ? 'diskMem' : 'disk', r.Disk.Path, Math.round(r.Disk.FreeGb), Math.round(r.Disk.WriteMb))) + '</p>';
                 box.innerHTML = h;
             }
+
+            function renderPlays(apps) {
+                var h = '<h3>' + esc(t('why')) + '</h3>';
+                if (config && config.CountReasons === false) h += '<p>' + esc(t('whyOff')) + '</p>';
+                else if (!apps.length) h += '<p>' + esc(t('whyNone')) + '</p>';
+                function reasons(list, label) {
+                    return Object.keys(list || {}).sort(function (a, b) { return list[b] - list[a]; }).map(function (g) {
+                        return '<p><b>' + esc(t(label)) + ':</b> ' + esc(t('g_' + g, list[g] === 1 ? t('times1') : t('timesN', list[g]))) + '</p>';
+                    }).join('');
+                }
+                h += apps.map(function (a) {
+                    return '<div class="tu-app"><b>' + esc(a.App) + '</b><div class="tu-ft">' + esc(t('watched', a.Watched, a.Picture, a.Light)) + '</div>' +
+                        (a.Picture || a.Light ? reasons(a.Why, 'forPicture') + reasons(a.WhyLight, 'forLight') : '<p>' + esc(t('allDirect')) + '</p>') + '</div>';
+                }).join('');
+                h += '<p class="tu-small">' + esc(t('whyPrivate')) + '</p>' + (apps.length ? '<button is="emby-button" type="button" class="raised" id="tuForget"><span>' + esc(t('forget')) + '</span></button>' : '');
+                $('#tuPlays').innerHTML = h;
+                if (apps.length) $('#tuForget').addEventListener('click', function () { api('Forget', 'POST').then(function () { renderPlays([]); }, function () { say(t('noAnswer')); }); });
+            }
+            function loadPlays() { return api('Plays').then(function (a) { renderPlays(a || []); }, function () { $('#tuPlays').innerHTML = ''; }); }
 
             function load() {
                 clearTimeout(timer);
@@ -234,7 +297,9 @@
                 ApiClient.getPluginConfiguration(pluginId).then(function (c) {
                     config = c;
                     $('#tuLang').value = c.Language || 'auto';
+                    $('#tuCount').checked = c.CountReasons !== false;
                     translate();
+                    loadPlays();
                     return load();
                 }).catch(function () { if (!config) Dashboard.alert(t('notLoaded')); });
             });
@@ -246,7 +311,8 @@
                 Dashboard.showLoadingMsg();
                 ApiClient.getPluginConfiguration(pluginId).then(function (c) {
                     c.Language = $('#tuLang').value;
-                    return ApiClient.updatePluginConfiguration(pluginId, c).then(function (r) { config = c; Dashboard.processPluginConfigurationUpdateResult(r); translate(); render(); });
+                    c.CountReasons = $('#tuCount').checked;
+                    return ApiClient.updatePluginConfiguration(pluginId, c).then(function (r) { config = c; Dashboard.processPluginConfigurationUpdateResult(r); translate(); render(); loadPlays(); });
                 }).then(function () { Dashboard.hideLoadingMsg(); }, function () { Dashboard.hideLoadingMsg(); Dashboard.alert(t('saveFail')); });
                 return false;
             });

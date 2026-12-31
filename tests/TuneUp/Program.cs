@@ -15,7 +15,7 @@ var today = new Dictionary<string, string>
     ["HardwareAccelerationType"] = "none", ["VaapiDevice"] = "/dev/dri/renderD128", ["QsvDevice"] = "", ["HardwareDecodingCodecs"] = "h264,vc1",
     ["PreferSystemNativeHwDecoder"] = "true", ["EnableHardwareEncoding"] = "true", ["EnableDecodingColorDepth10Hevc"] = "true", ["EnableDecodingColorDepth10Vp9"] = "true",
     ["EnableIntelLowPowerH264HwEncoder"] = "false", ["EnableIntelLowPowerHevcHwEncoder"] = "false", ["EnableTonemapping"] = "false", ["EnableVppTonemapping"] = "false",
-    ["AllowHevcEncoding"] = "false", ["AllowAv1Encoding"] = "false", ["EncoderPreset"] = "auto"
+    ["AllowHevcEncoding"] = "false", ["AllowAv1Encoding"] = "false", ["EncoderPreset"] = "auto", ["EnableThrottling"] = "false", ["EnableSegmentDeletion"] = "false"
 };
 
 if (args is ["this", var ffmpeg])
@@ -26,7 +26,7 @@ if (args is ["this", var ffmpeg])
     var real = new Prober(new FfmpegRunner(ffmpeg), folder, TimeSpan.FromSeconds(6), (w, p) => { if (w != last) { Console.Error.WriteLine($"{p:P0} {last = w}"); } }, () => { });
     var (found, preset) = await real.Go(machine, CancellationToken.None);
     Directory.Delete(folder, true);
-    Console.WriteLine(JsonSerializer.Serialize(Advisor.Decide(machine, found, preset, today, false), new JsonSerializerOptions { WriteIndented = true }));
+    Console.WriteLine(JsonSerializer.Serialize(Advisor.Decide(machine, found, preset, today, false, Disk.Try(Path.GetTempPath())), new JsonSerializerOptions { WriteIndented = true }));
     return 0;
 }
 
@@ -132,6 +132,53 @@ Expect("Rockchip: nothing touched", r.Changes.Count == 0 && Says(r, "notTriedHer
 r = await Try(new Pretend { Reads = modern, Writes = ["h264_qsv"], CannotMake = ["av1"], Chip = 5, Cpu = 2 }, Pc("intel"), ("HardwareDecodingCodecs", "av1,h264"));
 Expect("a format that couldn't be tried stays on", To(r, "HardwareDecodingCodecs")!.Split(',').Contains("av1"), r);
 
+// Several films at once.
+var four = new Pretend { Reads = modern, Writes = ["h264_qsv"], Tonemaps = ["opencl"], Chip = 4.4, Cpu = 2 };
+r = await Try(four, Pc("intel"));
+Expect("4.4 times the speed: 4 films at once, with HDR", r.Ways.Single(w => w.Method == "qsv").Together is { } t4 && t4["1080p"] == 4 && t4["hdr"] == 4, r);
+r = await Try(new Pretend { Reads = modern, Writes = ["h264_qsv"], Tonemaps = ["opencl"], Chip = 6.5, Cpu = 2, AtOnce = 3 }, Pc("intel"));
+Expect("fast, but the driver takes 3 films only: 3, not 6", r.Ways.Single(w => w.Method == "qsv").Together["hdr"] == 3, r);
+r = await Try(new Pretend { Reads = modern, Writes = ["h264_nvenc"], Chip = 40, Cpu = 2 }, new Machine { System = "linux", Nvidia = true });
+Expect("very fast: it stops trying at 8", r.Ways.Single(w => w.Method == "nvenc").Together["1080p"] == Prober.Many, r);
+r = await Try(new Pretend { Cpu = 2.3 }, Pc(""));
+Expect("processor: 2 Full HD films, no 4K", r.Ways[0].Together is { } tc && tc["1080p"] == 2 && !tc.ContainsKey("4k"), r);
+
+// The folder of the films being converted.
+Report On(Disk d) => Advisor.Decide(Pc(""), [new WayResult { Works = true }], "auto", today, true, d);
+r = On(new Disk("/c", 900, 400, false, true));
+Expect("plenty of room: only the pause, and as a choice", r.Changes is [{ Key: "EnableThrottling", Optional: true }] && !r.Notices.Any(n => n.Kind.StartsWith("disk")), r);
+r = On(new Disk("/c", 25, 400, false, true));
+Expect("little room: pause and cleaning", r.Changes.Count == 2 && r.Changes.All(c => !c.Optional), r);
+r = On(new Disk("/c", 3, 12, false, true));
+Expect("full and slow: says both", Says(r, "diskFull") && Says(r, "diskSlow"), r);
+r = On(new Disk("/c", 200, 9000, true, true));
+Expect("in memory: pause and cleaning whatever the size", To(r, "EnableSegmentDeletion") == "true" && !Says(r, "diskSlow"), r);
+r = On(new Disk("/c", 200, 0, false, false));
+Expect("not writable: says so and nothing else", Says(r, "diskNoWrite") && r.Changes.Count == 0, r);
+var own = Disk.Try(Path.Combine(Path.GetTempPath(), "not", "there", "yet"));
+Expect("a real folder is measured and left clean", own.CanWrite && own.WriteMb > 0 && own.FreeGb > 0 && Directory.GetFiles(Path.GetTempPath(), "tuneup-*.tmp").Length == 0, r);
+
+// Why films are converted.
+var log = new PlayLog([]);
+var start = DateTime.UtcNow;
+void Play(string id, string app, bool converting, bool? stays, int seconds, params string[] why)
+{
+    for (var s = 0; s <= seconds; s += 10)
+    {
+        log.Tell(id, app, converting, stays, why, start.AddSeconds(s));
+    }
+}
+
+Play("1", "TV", true, false, 300, "SubtitleCodecNotSupported");
+Play("2", "TV", true, true, 300, "AudioCodecNotSupported", "AudioChannelsNotSupported");
+Play("3", "TV", false, null, 300);
+Play("4", "TV", true, false, 10, "VideoCodecNotSupported");
+Play("5", "Phone", true, null, 120);
+var tv = log.Apps.Single(a => a.App == "TV");
+Expect("a film counts once, one left at once doesn't", tv.Watched == 3 && tv.Picture == 1 && tv.Light == 1, r);
+Expect("the reasons in plain groups, each once per film", tv.Why.Count == 1 && tv.Why["subtitles"] == 1 && tv.WhyLight.Count == 1 && tv.WhyLight["audio"] == 1, r);
+Expect("converted without a reason: other", log.Apps.Single(a => a.App == "Phone").Why["other"] == 1, r);
+
 Console.WriteLine(failures == 0 ? "All good." : $"{failures} failed.");
 return failures;
 
@@ -147,10 +194,24 @@ sealed class Pretend : IRunner
     public double Chip { get; init; }
     public double Cpu { get; init; }
     public string Faster { get; init; } = "";
+    public int AtOnce { get; init; } = 99;
+    private int _now;
 
     public Task<Run> ToTheEnd(IReadOnlyList<string> args, TimeSpan limit, CancellationToken cancel) => Task.FromResult(Answer(args));
 
-    public Task<Run> ForAWhile(IReadOnlyList<string> args, TimeSpan time, CancellationToken cancel)
+    public async Task<Run> ForAWhile(IReadOnlyList<string> args, TimeSpan time, CancellationToken cancel)
+    {
+        // Films converted at once share the speed.
+        Interlocked.Increment(ref _now);
+        await Task.Delay(20, cancel);
+        var films = Volatile.Read(ref _now);
+        await Task.Delay(20, cancel);
+        Interlocked.Decrement(ref _now);
+        var alone = await One(args);
+        return films > AtOnce ? new Run(false, "too many") : alone with { Speed = alone.Speed / films };
+    }
+
+    private Task<Run> One(IReadOnlyList<string> args)
     {
         var line = string.Join(' ', args);
         if (line.Contains("-init_hw_device"))
