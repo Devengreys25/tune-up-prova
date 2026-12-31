@@ -8,6 +8,14 @@
     "description": "Prova cosa sa fare il computer e trova le impostazioni di riproduzione migliori. Tries what the computer can do and finds the best playback settings.",
     "versions": [
       {
+        "version": "0.2.0.0",
+        "changelog": "- **Perché i film vengono convertiti.** Mentre guardate, Tune Up conta per ogni app quanti film ha convertito e per quale motivo (sottotitoli, limite di velocità, formato, audio, HDR), e dice come evitarlo. Restano solo l'app e il motivo, sul server: niente titoli né chi guardava. Si spegne nelle impostazioni.\n- **Più film insieme.** Il numero di film che il computer regge non è più una stima: li converte davvero insieme e guarda se restano al passo.\n- **Cartella dei film convertiti.** Controlla permesso, spazio libero e velocità del disco. Se lo spazio è poco consiglia la pausa della conversione e la pulizia delle parti già viste.\n\n**Why films are converted.** While you watch, Tune Up counts for each app how many films were converted and why (subtitles, speed limit, format, sound, HDR), and says how to avoid it. Only the app and the reason are kept, on the server: no titles and not who was watching. It can be turned off in the settings. **Several films at once:** how many films the computer holds is no longer a guess: it really converts them together. **Folder of converted films:** permission, free space and disk speed are checked; with little room it suggests pausing the conversion and cleaning the parts already watched.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/Devengreys25/tune-up-prova/main/dist/tune-up_0.2.0.0.zip",
+        "checksum": "344ec7bf4a3c6e6ff7902bf8922a9248",
+        "timestamp": "2026-12-31T13:35:53Z"
+      },
+      {
         "version": "0.1.0.0",
         "changelog": "Prova / Test",
         "targetAbi": "12.0.0.0",
