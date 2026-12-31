@@ -1,0 +1,37 @@
+name: Build and test
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: The advice on pretend computers
+        run: dotnet run --project tests/TuneUp -c Release
+      - name: Build
+        run: |
+          dotnet publish plugins/TuneUp/Jellyfin.Plugin.TuneUp/Jellyfin.Plugin.TuneUp.csproj -c Release -o out
+          python3 package.py out tune-up.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tune-up
+          path: tune-up.zip
+      - name: The page
+        run: |
+          pip install -q playwright
+          python3 .github/scripts/settings-pages.py
+      - name: On a real Jellyfin 12
+        run: |
+          mkdir -p e2e/config/plugins e2e/cache && unzip -q tune-up.zip -d e2e/config/plugins && chmod -R a+rwX e2e
+          docker run -d --name jellyfin -p 8096:8096 --user "$(id -u):$(id -g)" -v "$PWD/e2e/config:/config" -v "$PWD/e2e/cache:/cache" jellyfin/jellyfin:12
+          python3 -u .github/scripts/e2e.py http://localhost:8096
+      - name: Jellyfin log
+        if: always()
+        run: docker logs jellyfin 2>&1 | grep -iE "tune|\[ERR\]|exception" | tail -n 60 || true
