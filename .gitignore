@@ -2,7 +2,6 @@ bin/
 obj/
 out/
 pkg/
-*.zip
 .vs/
 .idea/
 *.user
