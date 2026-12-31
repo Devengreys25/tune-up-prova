@@ -41,4 +41,4 @@ jobs:
           git push
       - name: Jellyfin log
         if: always()
-        run: docker logs jellyfin 2>&1 | grep -iE "tune|\[ERR\]|exception" | tail -n 60 || true
+        run: docker logs jellyfin 2>&1 | grep -iE -A6 "tune|\[ERR\]|exception|ffmpeg" | tail -n 120 || true
