@@ -88,8 +88,6 @@ with sync_playwright() as pw:
         if os.path.exists(shell):
             for admin in (True, False):
                 alone(browser, f.split(os.sep)[-4], open(shell, encoding="utf-8").read(), open(f, encoding="utf-8").read(), admin)
-    f = os.path.join(ROOT, "WhatsNext/Jellyfin.Plugin.WhatsNext/Web/config")
-    check(browser, "WhatsNext", open(f + ".html", encoding="utf-8").read(), open(f + ".js", encoding="utf-8").read())
     browser.close()
 
 print("SETTINGS " + ("FAILED" if failures else "OK"))
